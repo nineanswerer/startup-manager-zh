@@ -28,20 +28,20 @@ internal sealed class ReviewWindow:Form {
             Icon=new Icon(stream,SystemInformation.IconSize);
         Text="启动项管家 · 进阶预览";ClientSize=new Size(1000,560);MinimumSize=new Size(760,400);
         Font=new Font("Microsoft YaHei UI",9);AutoScaleMode=AutoScaleMode.Dpi;
-        var layout=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=4,ColumnCount=1,Padding=new Padding(8)};
+        var layout=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=4,ColumnCount=1,Padding=new Padding(20)};
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-        foreach(int h in new[]{36,40,0,36})layout.RowStyles.Add(h==0?new RowStyle(SizeType.Percent,100):new RowStyle(SizeType.Absolute,h));
+        foreach(int h in new[]{64,46,0,40})layout.RowStyles.Add(h==0?new RowStyle(SizeType.Percent,100):new RowStyle(SizeType.Absolute,h));
         Controls.Add(layout);
-        guide.Text="服务、驱动和任务可查看。只可停用或恢复个人启动文件夹中的 .lnk 快捷方式。";guide.Dock=DockStyle.Fill;layout.Controls.Add(guide);
+        BackColor=Color.FromArgb(246,250,248);guide.ForeColor=Color.FromArgb(19,73,72);guide.Font=new Font(Font.FontFamily,11);guide.Text="系统与详情\\n服务、驱动和任务可查看。只可停用或恢复个人启动文件夹中的 .lnk 快捷方式。";guide.Dock=DockStyle.Fill;layout.Controls.Add(guide);
         var bar=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=false};layout.Controls.Add(bar);
         category.DropDownStyle=ComboBoxStyle.DropDownList;category.Width=125;
         category.Items.AddRange(new object[]{"全部类别","登录注册表","个人启动文件夹","公共启动文件夹","个人快捷方式备份","计划任务","服务","驱动"});
-        category.SelectedIndex=0;bar.Controls.Add(category);
+        var args=Environment.GetCommandLineArgs();category.SelectedIndex=args.Length==2?2:0;if(args.Length==2)search.Text=args[1];bar.Controls.Add(category);
         bar.Controls.Add(new Label{Text="搜索",AutoSize=true,Margin=new Padding(5,7,2,0)});search.Width=142;bar.Controls.Add(search);
         foreach(var button in new[]{refresh,export,change}){button.AutoSize=true;bar.Controls.Add(button);}
-        refresh.Text="刷新";export.Text="导出可见 CSV";change.Text="预览停用 / 恢复";
+        refresh.Text="刷新";export.Text="导出列表";change.Text="停止或恢复开机打开";
         list.Dock=DockStyle.Fill;list.View=View.Details;list.FullRowSelect=true;list.MultiSelect=false;list.HideSelection=false;
-        string[] columns={"类别","名称","配置状态","命令或说明","位置"};
+        string[] columns={"类别","名称","当前状态","命令或说明","位置"};
         int[] widths={120,200,95,340,300};
         for(int i=0;i<columns.Length;i++)list.Columns.Add(columns[i],widths[i]);
         layout.Controls.Add(list);status.Dock=DockStyle.Fill;status.AutoEllipsis=true;layout.Controls.Add(status);
@@ -76,7 +76,7 @@ internal sealed class ReviewWindow:Form {
         try{
             string hash=store.Fingerprint(r.Location),dest=store.Destination(r,hash);
             string text=(r.Saved?"恢复后，下次登录可能启动此快捷方式。":"停用后，保留原文件供恢复，已运行的程序不受影响。")+
-                "\n\n项目："+r.Name+"\n从："+r.Location+"\n到："+dest+"\nSHA-256："+hash+"\n\n确认移动？";
+                "\n\n项目："+r.Name+"\n从："+r.Location+"\n到："+dest+"\nSHA-256："+hash+"\n\n不会卸载应用，想用时仍可手动打开。确认这次更改？";
             if(MessageBox.Show(this,text,"先核对变更",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
             store.Move(r,hash);Scan();
         }catch(Exception ex){MessageBox.Show(this,ex.Message,"未能移动快捷方式");}
@@ -94,6 +94,20 @@ internal sealed class ReviewWindow:Form {
             finally{if(tmp!=null && File.Exists(tmp))File.Delete(tmp);}
         }
     }
-    [STAThread] static void Main(){Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Application.Run(new ReviewWindow());}
+    [STAThread] static void Main(){Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);var args=Environment.GetCommandLineArgs();
+        if(args.Length==3){
+            try{
+                var store=new LinkStore(Environment.GetFolderPath(Environment.SpecialFolder.Startup));
+                string name=args[1],key=args[2];bool saved=key!="active";
+                if(name!=Path.GetFileName(name)||!name.EndsWith(".lnk",StringComparison.OrdinalIgnoreCase)||(saved&&(key.Length!=64||!key.All(Uri.IsHexDigit))))return;
+                var path=saved?Path.Combine(store.Backup,key,name):Path.Combine(store.Root,name);
+                var entry=new Entry("",name,"","",path){Personal=true,Saved=saved};
+                var hash=store.Fingerprint(path);store.Destination(entry,hash);
+                string action=saved?"恢复开机打开":"停止开机打开";
+                if(MessageBox.Show(action+"「"+Path.GetFileNameWithoutExtension(name)+"」？\n\n这只改变登录时是否打开。应用不会卸载，想用时仍可手动打开。",action,MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes)
+                    store.Move(entry,hash);
+            }catch(Exception ex){MessageBox.Show(ex.Message,"此次更改未完成");}return;
+        }
+        Application.Run(new ReviewWindow());}
 }
 }
