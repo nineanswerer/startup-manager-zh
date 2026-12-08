@@ -1,0 +1,92 @@
+﻿using System;
+using System.Linq;
+using System.IO;
+using System.Text;
+using System.Drawing;
+using System.ComponentModel;
+using System.Collections.Generic;
+using System.Windows.Forms;
+
+namespace StartupReview {
+internal sealed class ReviewWindow:Form {
+    readonly TextBox search=new TextBox();
+    readonly ComboBox category=new ComboBox();
+    readonly ListView list=new ListView();
+    readonly Label status=new Label(), guide=new Label();
+    readonly Button refresh=new Button(),export=new Button(),change=new Button();
+    readonly LinkStore store=new LinkStore(Environment.GetFolderPath(Environment.SpecialFolder.Startup));
+    List<Entry> rows=new List<Entry>(),visible=new List<Entry>();
+    string issues="";
+    Entry Selected {get{return list.SelectedItems.Count==1?(Entry)list.SelectedItems[0].Tag:null;}}
+    public ReviewWindow(){
+        Text="启动项管家 · 进阶预览";ClientSize=new Size(1000,560);MinimumSize=new Size(760,400);
+        Font=new Font("Microsoft YaHei UI",9);AutoScaleMode=AutoScaleMode.Dpi;
+        var layout=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=4,ColumnCount=1,Padding=new Padding(8)};
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        foreach(int h in new[]{36,40,0,36})layout.RowStyles.Add(h==0?new RowStyle(SizeType.Percent,100):new RowStyle(SizeType.Absolute,h));
+        Controls.Add(layout);
+        guide.Text="服务、驱动和任务可查看。只可停用或恢复个人启动文件夹中的 .lnk 快捷方式。";guide.Dock=DockStyle.Fill;layout.Controls.Add(guide);
+        var bar=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=false};layout.Controls.Add(bar);
+        category.DropDownStyle=ComboBoxStyle.DropDownList;category.Width=125;
+        category.Items.AddRange(new object[]{"全部类别","登录注册表","个人启动文件夹","公共启动文件夹","个人快捷方式备份","计划任务","服务","驱动"});
+        category.SelectedIndex=0;bar.Controls.Add(category);
+        bar.Controls.Add(new Label{Text="搜索",AutoSize=true,Margin=new Padding(5,7,2,0)});search.Width=142;bar.Controls.Add(search);
+        foreach(var button in new[]{refresh,export,change}){button.AutoSize=true;bar.Controls.Add(button);}
+        refresh.Text="刷新";export.Text="导出可见 CSV";change.Text="预览停用 / 恢复";
+        list.Dock=DockStyle.Fill;list.View=View.Details;list.FullRowSelect=true;list.MultiSelect=false;list.HideSelection=false;
+        string[] columns={"类别","名称","配置状态","命令或说明","位置"};
+        int[] widths={120,200,95,340,300};
+        for(int i=0;i<columns.Length;i++)list.Columns.Add(columns[i],widths[i]);
+        layout.Controls.Add(list);status.Dock=DockStyle.Fill;status.AutoEllipsis=true;layout.Controls.Add(status);
+        search.TextChanged+=delegate{Filter();};category.SelectedIndexChanged+=delegate{Filter();};
+        list.SelectedIndexChanged+=delegate{change.Enabled=refresh.Enabled && Selected!=null && Selected.Personal;};
+        refresh.Click+=delegate{Scan();};export.Click+=delegate{Export();};change.Click+=delegate{Change();};Shown+=delegate{Scan();};
+    }
+    void Scan(){
+        refresh.Enabled=export.Enabled=change.Enabled=false;status.Text="正在读取本机配置…";
+        var worker=new BackgroundWorker();
+        worker.DoWork+=delegate(object sender,DoWorkEventArgs e){var scan=new Inventory(store);scan.Scan();e.Result=scan;};
+        worker.RunWorkerCompleted+=delegate(object sender,RunWorkerCompletedEventArgs e){
+            worker.Dispose();if(IsDisposed || Disposing)return;
+            refresh.Enabled=true;
+            if(e.Error!=null){status.Text="扫描失败："+e.Error.Message;return;}
+            var scan=(Inventory)e.Result;rows=scan.Rows;
+            issues=String.Join("、",scan.Incomplete);Filter();
+        };worker.RunWorkerAsync();
+    }
+    void Filter(){
+        string term=search.Text.Trim();string cat=category.Text;
+        visible=rows.Where(r=>(cat=="全部类别" || r.Category==cat) && r.Fields().Any(f=>(f??"").IndexOf(term,StringComparison.OrdinalIgnoreCase)>=0)).ToList();
+        list.BeginUpdate();try{
+            list.Items.Clear();
+            foreach(var r in visible)list.Items.Add(new ListViewItem(r.Fields()){Tag=r});
+        }finally{list.EndUpdate();}
+        change.Enabled=false;export.Enabled=refresh.Enabled && visible.Count>0;
+        if(refresh.Enabled)status.Text="显示 "+visible.Count+" / "+rows.Count+" 项"+(issues==""?"":"；未完整读取："+issues);
+    }
+    void Change(){
+        Entry r=Selected;if(r==null || !r.Personal)return;
+        try{
+            string hash=store.Fingerprint(r.Location),dest=store.Destination(r,hash);
+            string text=(r.Saved?"恢复后，下次登录可能启动此快捷方式。":"停用后，保留原文件供恢复，已运行的程序不受影响。")+
+                "\n\n项目："+r.Name+"\n从："+r.Location+"\n到："+dest+"\nSHA-256："+hash+"\n\n确认移动？";
+            if(MessageBox.Show(this,text,"先核对变更",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+            store.Move(r,hash);Scan();
+        }catch(Exception ex){MessageBox.Show(this,ex.Message,"未能移动快捷方式");}
+    }
+    void Export(){
+        using(var d=new SaveFileDialog{Filter="CSV 表格 (*.csv)|*.csv",FileName="启动项.csv"}){
+            if(d.ShowDialog(this)!=DialogResult.OK)return;
+            string tmp=null;
+            try{
+                tmp=Path.Combine(Path.GetDirectoryName(d.FileName),Guid.NewGuid().ToString("N")+".tmp");
+                using(var w=new StreamWriter(tmp,false,new UTF8Encoding(true)))Inventory.Export(w,visible);
+                if(File.Exists(d.FileName))File.Replace(tmp,d.FileName,null);else File.Move(tmp,d.FileName);
+                tmp=null;status.Text="已导出 "+visible.Count+" 项。表格可能包含本机路径，请妥善保存。";
+            }catch(Exception ex){MessageBox.Show(this,ex.Message,"导出失败");}
+            finally{if(tmp!=null && File.Exists(tmp))File.Delete(tmp);}
+        }
+    }
+    [STAThread] static void Main(){Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Application.Run(new ReviewWindow());}
+}
+}
