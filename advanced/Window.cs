@@ -7,6 +7,11 @@ using System.ComponentModel;
 using System.Collections.Generic;
 using System.Windows.Forms;
 
+[assembly: System.Reflection.AssemblyProduct("启动项管家")]
+[assembly: System.Reflection.AssemblyDescription("署名：九术一华")]
+[assembly: System.Reflection.AssemblyTitle("启动项管家 · 进阶工具")]
+[assembly: System.Reflection.AssemblyFileVersion("1.1.0.2")]
+
 namespace StartupReview {
 internal sealed class ReviewWindow:Form {
     readonly TextBox search=new TextBox();
@@ -19,6 +24,8 @@ internal sealed class ReviewWindow:Form {
     string issues="";
     Entry Selected {get{return list.SelectedItems.Count==1?(Entry)list.SelectedItems[0].Tag:null;}}
     public ReviewWindow(){
+        using(var stream=typeof(ReviewWindow).Assembly.GetManifestResourceStream("StartupReview.Icon"))
+            Icon=new Icon(stream,SystemInformation.IconSize);
         Text="启动项管家 · 进阶预览";ClientSize=new Size(1000,560);MinimumSize=new Size(760,400);
         Font=new Font("Microsoft YaHei UI",9);AutoScaleMode=AutoScaleMode.Dpi;
         var layout=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=4,ColumnCount=1,Padding=new Padding(8)};

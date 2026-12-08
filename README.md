@@ -1,10 +1,14 @@
+<img src="assets/startup.svg" width="72" height="72" alt="启动清单图标">
+
 # 启动项管家：轻量首页与进阶预览
+
+**署名：九术一华**
 
 在 Windows x64 上查看登录时可能自动运行的应用，以及系统配置的计划任务、服务和驱动。首页只读；需要深入查看时再打开进阶窗口。本项目是独立中文工具。[Microsoft Autoruns 官方下载](https://learn.microsoft.com/sysinternals/downloads/autoruns)
 
 ## 下载与双击使用
 
-从 [v1.1.0-preview.1 发布页](https://github.com/nineanswerer/startup-manager-zh/releases/tag/v1.1.0-preview.1) 下载 **StartupManager-zh-x64.zip**。右键“全部解压”，双击 **StartupManager.exe**。把 **进阶工具.exe** 留在同一文件夹。v1.0.0 的单文件下载只有首页。
+从 [v1.1.0-preview.2 发布页](https://github.com/nineanswerer/startup-manager-zh/releases/tag/v1.1.0-preview.2) 下载 **StartupManager-zh-x64.zip**。右键“全部解压”，双击 **StartupManager.exe**。把 **进阶工具.exe** 留在同一文件夹。v1.0.0 的单文件下载只有首页。
 
 首页使用 Windows 原生控件。若系统提示缺少 VCRUNTIME140 或 MSVCP140，请安装 [Microsoft 官方 x64 Visual C++ 运行库](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist)。进阶窗口使用 Windows 上的 .NET Framework 4.x、Windows Forms 和本机 WMI；推荐已启用 .NET Framework 4.8 的 Windows 10/11 x64。无需 Python、Qt 或联网扫描。请用普通账户运行。
 
@@ -58,3 +62,7 @@ out\StartupManager.exe
 | THIRD_PARTY.md | 来源、依赖及旧组件的发布边界 |
 
 公开源码本次未附加新的项目再分发许可。
+
+## 项目标记
+
+深青色清单与向前箭头为本项目原创。矢量源位于 `assets/startup.svg`。如需修改图形，可在有 Python 和 Pillow 的开发环境中运行 `python assets/make_icon.py` 重建九种尺寸的 ICO；常规构建直接使用仓库中的 ICO。

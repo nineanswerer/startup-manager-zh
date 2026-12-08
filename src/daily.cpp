@@ -113,6 +113,39 @@ HWND control(HWND w,const wchar_t* cls,const wchar_t* text,DWORD style,int id){
     HWND c=CreateWindowExW(0,cls,text,WS_CHILD|WS_VISIBLE|style,0,0,1,1,w,(HMENU)(INT_PTR)id,GetModuleHandleW(nullptr),nullptr);
     SendMessageW(c,WM_SETFONT,(WPARAM)font,TRUE);return c;
 }
+static HWND aboutWindow;
+static LRESULT CALLBACK aboutProc(HWND w,UINT msg,WPARAM a,LPARAM b){
+    switch(msg){
+    case WM_CREATE:{
+        HWND mark=control(w,L"BUTTON",L"启动清单图标",BS_ICON|WS_TABSTOP,11);
+        HICON icon=(HICON)LoadImageW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(101),IMAGE_ICON,48,48,LR_SHARED);
+        SendMessageW(mark,BM_SETIMAGE,IMAGE_ICON,(LPARAM)icon);
+        MoveWindow(mark,18,18,64,64,TRUE);
+        HWND title=control(w,L"STATIC",L"启动项管家\n署名：九术一华",0,12);
+        MoveWindow(title,98,26,245,55,TRUE);
+        HWND note=control(w,L"STATIC",L"轻量首页 · 进阶工具按需打开",0,13);
+        MoveWindow(note,18,100,326,56,TRUE);
+        HWND close=control(w,L"BUTTON",L"关闭",WS_TABSTOP|BS_DEFPUSHBUTTON,IDOK);
+        MoveWindow(close,248,160,88,30,TRUE);return 0;}
+    case WM_COMMAND:
+        if(LOWORD(a)==11 && HIWORD(a)==BN_CLICKED){
+            LONG_PTR taps=GetWindowLongPtrW(w,GWLP_USERDATA)+1;
+            SetWindowLongPtrW(w,GWLP_USERDATA,taps);
+            if(taps==5)SetDlgItemTextW(w,13,L"✓ 清单留白成功。\n开机的路，给重要的事留着。——九术一华");
+            return 0;
+        }
+        if(LOWORD(a)==IDOK || LOWORD(a)==IDCANCEL){DestroyWindow(w);return 0;}break;
+    case WM_DESTROY:aboutWindow=nullptr;return 0;
+    }
+    return DefWindowProcW(w,msg,a,b);
+}
+static void showAbout(HWND parent){
+    if(aboutWindow){SetForegroundWindow(aboutWindow);return;}
+    RECT pos;GetWindowRect(parent,&pos);
+    aboutWindow=CreateWindowExW(WS_EX_DLGMODALFRAME,L"StartupDailyAbout",L"关于启动项管家",
+        WS_CAPTION|WS_SYSMENU|WS_VISIBLE,pos.left+40,pos.top+40,370,240,parent,nullptr,GetModuleHandleW(nullptr),nullptr);
+}
+
 LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM a,LPARAM b){
     switch(msg){
     case WM_CREATE:{
@@ -121,6 +154,7 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM a,LPARAM b){
         searchBox=control(w,L"EDIT",L"",WS_TABSTOP|WS_BORDER|ES_AUTOHSCROLL,1);
         SendMessageW(searchBox,EM_SETCUEBANNER,TRUE,(LPARAM)L"搜索名称、用途或位置");SendMessageW(searchBox,EM_SETLIMITTEXT,255,0);
         refreshBtn=control(w,L"BUTTON",L"刷新",WS_TABSTOP,2);advancedBtn=control(w,L"BUTTON",L"进阶工具",WS_TABSTOP,3);
+        control(w,L"BUTTON",L"关于",WS_TABSTOP,5);
         list=control(w,WC_LISTVIEWW,L"",WS_TABSTOP|LVS_REPORT|LVS_SINGLESEL|WS_BORDER,4);
         ListView_SetExtendedListViewStyle(list,LVS_EX_FULLROWSELECT|LVS_EX_DOUBLEBUFFER);
         const wchar_t* heads[]={L"应用名称",L"状态",L"用途线索",L"启动位置"};int widths[]={240,100,290,170};
@@ -128,14 +162,16 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM a,LPARAM b){
         footer=control(w,L"STATIC",L"",0,0);refresh();return 0;}
     case WM_SIZE:{
         int x=LOWORD(b),y=HIWORD(b);if(!footer)return 0;
-        MoveWindow(heading,16,12,x-32,28,TRUE);MoveWindow(searchBox,16,47,x-242,32,TRUE);
-        MoveWindow(refreshBtn,x-215,47,72,32,TRUE);MoveWindow(advancedBtn,x-135,47,119,32,TRUE);
+        MoveWindow(heading,16,12,x-32,28,TRUE);MoveWindow(searchBox,16,47,x-310,32,TRUE);
+        MoveWindow(refreshBtn,x-283,47,72,32,TRUE);MoveWindow(advancedBtn,x-203,47,119,32,TRUE);
+        MoveWindow(GetDlgItem(w,5),x-78,47,62,32,TRUE);
         MoveWindow(list,16,91,x-32,y-136,TRUE);MoveWindow(footer,16,y-35,x-32,28,TRUE);return 0;}
     case WM_GETMINMAXINFO:((MINMAXINFO*)b)->ptMinTrackSize={650,290};return 0;
     case WM_COMMAND:
         if(LOWORD(a)==1 && HIWORD(a)==EN_CHANGE && footer)filter();
         if(LOWORD(a)==2)refresh();
-        if(LOWORD(a)==3)openAdvanced();return 0;
+        if(LOWORD(a)==3)openAdvanced();
+        if(LOWORD(a)==5)showAbout(w);return 0;
     case ADV_CLOSED:
         if(waitHandle)UnregisterWaitEx(waitHandle,INVALID_HANDLE_VALUE);waitHandle=nullptr;
         if(advancedProcess)CloseHandle(advancedProcess);advancedProcess=nullptr;
@@ -150,11 +186,20 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM a,LPARAM b){
 int WINAPI wWinMain(HINSTANCE h,HINSTANCE,PWSTR,int show){
     SetProcessDPIAware();CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
     INITCOMMONCONTROLSEX ic={sizeof(ic),ICC_LISTVIEW_CLASSES};InitCommonControlsEx(&ic);
-    WNDCLASSW wc={};wc.hInstance=h;wc.lpfnWndProc=proc;wc.lpszClassName=L"StartupDailyLite";wc.hbrBackground=(HBRUSH)(COLOR_BTNFACE+1);
-    wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.hIcon=LoadIconW(nullptr,IDI_APPLICATION);RegisterClassW(&wc);
+    WNDCLASSEXW wc={sizeof(wc)};wc.hInstance=h;wc.lpfnWndProc=proc;wc.lpszClassName=L"StartupDailyLite";wc.hbrBackground=(HBRUSH)(COLOR_BTNFACE+1);
+    wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.hIcon=(HICON)LoadImageW(h,MAKEINTRESOURCEW(101),IMAGE_ICON,
+        GetSystemMetrics(SM_CXICON),GetSystemMetrics(SM_CYICON),LR_SHARED);
+    wc.hIconSm=(HICON)LoadImageW(h,MAKEINTRESOURCEW(101),IMAGE_ICON,
+        GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),LR_SHARED);
+    RegisterClassExW(&wc);
+    WNDCLASSEXW aboutClass=wc;aboutClass.lpfnWndProc=aboutProc;aboutClass.lpszClassName=L"StartupDailyAbout";RegisterClassExW(&aboutClass);
     HWND w=CreateWindowW(wc.lpszClassName,L"启动项管家 · 轻量版",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,900,540,nullptr,nullptr,h,nullptr);
     if(!w)return 1;ShowWindow(w,show);SetFocus(searchBox);MSG m;
     while(GetMessageW(&m,nullptr,0,0)>0){
+        if(aboutWindow && (m.hwnd==aboutWindow || IsChild(aboutWindow,m.hwnd))){
+            if(m.message==WM_KEYDOWN && m.wParam==VK_ESCAPE){DestroyWindow(aboutWindow);continue;}
+            if(IsDialogMessageW(aboutWindow,&m))continue;
+        }
         if(m.message==WM_KEYDOWN && m.wParam==VK_F5){refresh();continue;}
         if(!IsDialogMessageW(w,&m)){TranslateMessage(&m);DispatchMessageW(&m);}
     }CoUninitialize();return 0;

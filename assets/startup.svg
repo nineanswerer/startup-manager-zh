@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>启动清单</title>
+  <rect x="2" y="2" width="60" height="60" rx="13" fill="#103F45"/>
+  <rect x="12" y="17" width="23" height="6" rx="3" fill="#F1FAF5"/>
+  <rect x="12" y="29" width="17" height="6" rx="3" fill="#F1FAF5"/>
+  <rect x="12" y="41" width="11" height="6" rx="3" fill="#F1FAF5"/>
+  <polygon points="28,43 44,27 36,27 36,20 55,20 55,39 48,39 48,32 33,48" fill="#78E8BC"/>
+</svg>

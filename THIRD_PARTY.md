@@ -1,6 +1,6 @@
 # 来源与第三方组件
 
-公开树中的原生 C++ 首页、构建脚本、样本测试和文档是在本项目中编写的。窗口使用系统提供的应用图标，通过 Win32 API 读取公开的注册表位置和启动文件夹。公开 EXE 动态链接 Windows 系统组件及 Microsoft C++ 运行库；本发行不打包这些运行库。
+公开树中的原生 C++ 首页、构建脚本、样本测试和文档是在本项目中编写的。窗口使用本项目原创的启动清单图标，通过 Win32 API 读取公开的注册表位置和启动文件夹。公开 EXE 动态链接 Windows 系统组件及 Microsoft C++ 运行库；本发行不打包这些运行库。
 
 原厂 Autoruns 由微软独立提供。微软条款限制将该软件发布给他人复制。这里不包含原厂二进制、图标、反编译代码或原厂文档副本。[原厂下载](https://learn.microsoft.com/sysinternals/downloads/autoruns) · [Sysinternals 软件许可条款](https://learn.microsoft.com/sysinternals/license-terms)
 
